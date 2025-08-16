@@ -1,10 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
-import './ResizableLayout.css';
+import React, { useState, useRef, useEffect } from "react"
+import "./ResizableLayout.css"
 
-const ResizableLayout = ({ 
-  sidebar, 
-  editor, 
-  chatPanel, 
+const ResizableLayout = ({
+  sidebar,
+  editor,
+  chatPanel,
   onChatDetach,
   onChatMinimize,
   isChatDetached,
@@ -16,134 +16,166 @@ const ResizableLayout = ({
   socket,
   roomId,
   userName,
-  chatPosition = { x: 100, y: 100 }
+  chatPosition = { x: 100, y: 100 },
 }) => {
-  const [sidebarWidth, setSidebarWidth] = useState(250);
-  const [chatWidth, setChatWidth] = useState(300);
-  const [isResizingSidebar, setIsResizingSidebar] = useState(false);
-  const [isResizingChat, setIsResizingChat] = useState(false);
-  const [isDraggingChat, setIsDraggingChat] = useState(false);
-  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
-  const [floatingChatPosition, setFloatingChatPosition] = useState(chatPosition);
-  const [isFloating, setIsFloating] = useState(false);
-  const [detachedChatWindow, setDetachedChatWindow] = useState(null);
+  const [sidebarWidth, setSidebarWidth] = useState(250)
+  const [chatWidth, setChatWidth] = useState(300)
+  const [isResizingSidebar, setIsResizingSidebar] = useState(false)
+  const [isResizingChat, setIsResizingChat] = useState(false)
+  const [isDraggingChat, setIsDraggingChat] = useState(false)
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
+  const [floatingChatPosition, setFloatingChatPosition] = useState(chatPosition)
+  const [isFloating, setIsFloating] = useState(false)
+  const [detachedChatWindow, setDetachedChatWindow] = useState(null)
+  const [isMobile, setIsMobile] = useState(false)
 
-  const containerRef = useRef(null);
-  const sidebarResizeRef = useRef(null);
-  const chatResizeRef = useRef(null);
-  const floatingChatRef = useRef(null);
+  const containerRef = useRef(null)
+  const sidebarResizeRef = useRef(null)
+  const chatResizeRef = useRef(null)
+  const floatingChatRef = useRef(null)
 
-  // Sidebar resize functionality
-  const handleSidebarMouseDown = (e) => {
-    setIsResizingSidebar(true);
-    e.preventDefault();
-  };
+  // Check if device is mobile
+  useEffect(() => {
+    const checkMobile = () => {
+      const mobile = window.innerWidth <= 768
+      setIsMobile(mobile)
 
-  // Chat resize functionality
-  const handleChatMouseDown = (e) => {
-    if (!isFloating) {
-      setIsResizingChat(true);
-      e.preventDefault();
+      // Reset floating state on mobile
+      if (mobile && isFloating) {
+        setIsFloating(false)
+      }
     }
-  };
 
-  // Chat drag functionality
+    checkMobile()
+    window.addEventListener("resize", checkMobile)
+
+    return () => window.removeEventListener("resize", checkMobile)
+  }, [isFloating])
+
+  // Disable resize functionality on mobile
+  const handleSidebarMouseDown = (e) => {
+    if (isMobile) return
+    setIsResizingSidebar(true)
+    e.preventDefault()
+  }
+
+  const handleChatMouseDown = (e) => {
+    if (isMobile || isFloating) return
+    setIsResizingChat(true)
+    e.preventDefault()
+  }
+
   const handleChatDragStart = (e) => {
+    if (isMobile) return
     if (isFloating) {
-      setIsDraggingChat(true);
-      const rect = floatingChatRef.current.getBoundingClientRect();
+      setIsDraggingChat(true)
+      const rect = floatingChatRef.current.getBoundingClientRect()
       setDragOffset({
         x: e.clientX - rect.left,
-        y: e.clientY - rect.top
-      });
+        y: e.clientY - rect.top,
+      })
     }
-  };
+  }
 
-  // Mouse move handler
+  // Enhanced mobile chat toggle
+  const toggleChatMinimize = () => {
+    onChatMinimize(!isChatMinimized)
+  }
+
+  const toggleChatDetach = () => {
+    if (isMobile) {
+      // On mobile, just toggle minimize instead of detach
+      toggleChatMinimize()
+    } else {
+      onChatDetach(!isChatDetached)
+    }
+  }
+
+  // Mouse move handler - disabled on mobile
   useEffect(() => {
+    if (isMobile) return
+
     const handleMouseMove = (e) => {
       if (isResizingSidebar) {
-        const newWidth = Math.max(200, Math.min(400, e.clientX));
-        setSidebarWidth(newWidth);
+        const newWidth = Math.max(200, Math.min(400, e.clientX))
+        setSidebarWidth(newWidth)
       }
-      
+
       if (isResizingChat && !isFloating) {
-        const containerRect = containerRef.current.getBoundingClientRect();
-        const newWidth = Math.max(250, Math.min(500, containerRect.right - e.clientX));
-        setChatWidth(newWidth);
+        const containerRect = containerRef.current.getBoundingClientRect()
+        const newWidth = Math.max(
+          250,
+          Math.min(500, containerRect.right - e.clientX)
+        )
+        setChatWidth(newWidth)
       }
 
       if (isDraggingChat && isFloating) {
         setFloatingChatPosition({
           x: e.clientX - dragOffset.x,
-          y: e.clientY - dragOffset.y
-        });
+          y: e.clientY - dragOffset.y,
+        })
       }
-    };
+    }
 
     const handleMouseUp = () => {
-      setIsResizingSidebar(false);
-      setIsResizingChat(false);
-      setIsDraggingChat(false);
-    };
+      setIsResizingSidebar(false)
+      setIsResizingChat(false)
+      setIsDraggingChat(false)
+    }
 
     if (isResizingSidebar || isResizingChat || isDraggingChat) {
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
-      
+      document.addEventListener("mousemove", handleMouseMove)
+      document.addEventListener("mouseup", handleMouseUp)
+
       return () => {
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', handleMouseUp);
-      };
+        document.removeEventListener("mousemove", handleMouseMove)
+        document.removeEventListener("mouseup", handleMouseUp)
+      }
     }
-  }, [isResizingSidebar, isResizingChat, isDraggingChat, dragOffset, isFloating]);
+  }, [
+    isResizingSidebar,
+    isResizingChat,
+    isDraggingChat,
+    dragOffset,
+    isFloating,
+    isMobile,
+  ])
 
   // Update detached chat window when messages change
   useEffect(() => {
     if (detachedChatWindow && !detachedChatWindow.closed) {
-      renderChatInNewWindow(detachedChatWindow);
+      renderChatInNewWindow(detachedChatWindow)
     }
-  }, [chatMessages, chatInput]);
+  }, [chatMessages, chatInput])
 
   // Cleanup detached window on unmount
   useEffect(() => {
     return () => {
       if (detachedChatWindow && !detachedChatWindow.closed) {
-        detachedChatWindow.close();
+        detachedChatWindow.close()
       }
-    };
-  }, [detachedChatWindow]);
-
-  const toggleChatMinimize = () => {
-    onChatMinimize(!isChatMinimized);
-  };
-
-  const detachChat = () => {
-    onChatDetach(!isChatDetached);
-  };
-
-  const attachChat = () => {
-    onChatDetach(false);
-  };
+    }
+  }, [detachedChatWindow])
 
   const openChatInNewWindow = () => {
     // Open new window for chat
     const newWindow = window.open(
-      '',
-      'ChatWindow',
-      'width=450,height=600,scrollbars=yes,resizable=yes,status=no,location=no,toolbar=no,menubar=no'
-    );
+      "",
+      "ChatWindow",
+      "width=450,height=600,scrollbars=yes,resizable=yes,status=no,location=no,toolbar=no,menubar=no"
+    )
 
     if (newWindow) {
       // Store the window reference
-      setDetachedChatWindow(newWindow);
-      
+      setDetachedChatWindow(newWindow)
+
       // Handle window close
-      newWindow.addEventListener('beforeunload', () => {
-        setDetachedChatWindow(null);
-      });
+      newWindow.addEventListener("beforeunload", () => {
+        setDetachedChatWindow(null)
+      })
       // Set up the new window content
-      newWindow.document.title = 'Collaborative Code Editor - Chat';
+      newWindow.document.title = "Collaborative Code Editor - Chat"
       newWindow.document.head.innerHTML = `
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -266,16 +298,16 @@ const ResizableLayout = ({
             padding: 2rem;
           }
         </style>
-      `;
+      `
 
       // Initial render of chat content
-      renderChatInNewWindow(newWindow);
+      renderChatInNewWindow(newWindow)
     }
-  };
+  }
 
   const renderChatInNewWindow = (targetWindow) => {
-    if (!targetWindow || targetWindow.closed) return;
-    
+    if (!targetWindow || targetWindow.closed) return
+
     targetWindow.document.body.innerHTML = `
       <div class="detached-chat-container">
         <div class="detached-chat-header">
@@ -284,14 +316,21 @@ const ResizableLayout = ({
         </div>
         
         <div class="detached-chat-messages" id="detached-messages">
-          ${chatMessages.length === 0 
-            ? '<div class="detached-chat-empty">No messages yet. Start the conversation!</div>'
-            : chatMessages.map(msg => `
+          ${
+            chatMessages.length === 0
+              ? '<div class="detached-chat-empty">No messages yet. Start the conversation!</div>'
+              : chatMessages
+                  .map(
+                    (msg) => `
                 <div class="detached-chat-message">
-                  <span class="detached-chat-user">${msg.userName ? msg.userName.slice(0, 8) : 'User'}:</span>
-                  ${msg.message || ''}
+                  <span class="detached-chat-user">${
+                    msg.userName ? msg.userName.slice(0, 8) : "User"
+                  }:</span>
+                  ${msg.message || ""}
                 </div>
-              `).join('')
+              `
+                  )
+                  .join("")
           }
         </div>
         
@@ -302,57 +341,58 @@ const ResizableLayout = ({
             placeholder="Type a message..." 
             maxlength="200"
             id="detached-input"
-            value="${chatInput || ''}"
+            value="${chatInput || ""}"
           />
           <button type="submit" class="detached-chat-send-btn">Send</button>
         </form>
       </div>
-    `;
+    `
 
     // Add event listeners
-    const form = targetWindow.document.getElementById('detached-chat-form');
-    const input = targetWindow.document.getElementById('detached-input');
-    
+    const form = targetWindow.document.getElementById("detached-chat-form")
+    const input = targetWindow.document.getElementById("detached-input")
+
     if (form && input) {
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const message = input.value.trim();
+      form.addEventListener("submit", (e) => {
+        e.preventDefault()
+        const message = input.value.trim()
         if (message) {
           // Use the setChatInput to update the parent component's state
-          setChatInput(message);
-          
+          setChatInput(message)
+
           // Create a synthetic event to send the message
           const syntheticEvent = {
             preventDefault: () => {},
-            target: { value: message }
-          };
-          
-          // Send the message using the parent's sendChatMessage function
-          sendChatMessage(syntheticEvent);
-          
-          // Clear the input
-          input.value = '';
-          setChatInput('');
-        }
-      });
+            target: { value: message },
+          }
 
-      input.addEventListener('input', (e) => {
-        setChatInput(e.target.value);
-      });
+          // Send the message using the parent's sendChatMessage function
+          sendChatMessage(syntheticEvent)
+
+          // Clear the input
+          input.value = ""
+          setChatInput("")
+        }
+      })
+
+      input.addEventListener("input", (e) => {
+        setChatInput(e.target.value)
+      })
 
       // Focus input
-      input.focus();
+      input.focus()
     }
 
     // Auto-scroll to bottom
-    const messagesContainer = targetWindow.document.getElementById('detached-messages');
+    const messagesContainer =
+      targetWindow.document.getElementById("detached-messages")
     if (messagesContainer) {
-      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      messagesContainer.scrollTop = messagesContainer.scrollHeight
     }
-  };
+  }
 
   const openChatInNewTab = () => {
-    const chatWindow = window.open('', '_blank', 'width=400,height=600');
+    const chatWindow = window.open("", "_blank", "width=400,height=600")
     if (chatWindow) {
       chatWindow.document.write(`
         <html>
@@ -370,73 +410,86 @@ const ResizableLayout = ({
             </div>
           </body>
         </html>
-      `);
+      `)
     }
-  };
+  }
 
   return (
     <div className="resizable-layout" ref={containerRef}>
       {/* Sidebar */}
-      <div 
-        className="resizable-sidebar" 
-        style={{ width: `${sidebarWidth}px` }}
+      <div
+        className="resizable-sidebar"
+        style={{
+          width: isMobile ? "100%" : `${sidebarWidth}px`,
+        }}
       >
         {sidebar}
       </div>
 
-      {/* Sidebar resize handle */}
-      <div
-        className="resize-handle sidebar-resize"
-        ref={sidebarResizeRef}
-        onMouseDown={handleSidebarMouseDown}
-      />
+      {/* Sidebar resize handle - hidden on mobile */}
+      {!isMobile && (
+        <div
+          ref={sidebarResizeRef}
+          className="resize-handle sidebar-resize"
+          onMouseDown={handleSidebarMouseDown}
+        />
+      )}
 
-      {/* Editor area */}
-      <div className="resizable-editor">
-        {editor}
-      </div>
+      {/* Editor */}
+      <div className="resizable-editor">{editor}</div>
 
-      {/* Chat panel (only if not detached) */}
-      {!isChatDetached && (
-        <>
-          {/* Chat resize handle */}
-          {!isChatMinimized && (
-            <div
-              className="resize-handle chat-resize"
-              onMouseDown={handleChatMouseDown}
-            />
-          )}
-          
-          <div 
-            className={`resizable-chat ${isChatMinimized ? 'minimized' : ''}`}
-            style={{ width: isChatMinimized ? '50px' : `${chatWidth}px` }}
-          >
-            <div className="chat-header">
-              <div className="chat-controls">
-                <button 
-                  className="chat-control-btn minimize"
-                  onClick={toggleChatMinimize}
-                  title={isChatMinimized ? "Expand Chat" : "Minimize Chat"}
-                >
-                  {isChatMinimized ? '📈' : '📉'}
-                </button>
-                <button 
-                  className="chat-control-btn detach"
-                  onClick={openChatInNewWindow}
-                  title="Open Chat in New Window"
-                >
-                  🗗
-                </button>
-              </div>
-              {!isChatMinimized && <h3>Chat</h3>}
+      {/* Chat resize handle - hidden on mobile */}
+      {!isMobile && !isChatDetached && !isFloating && (
+        <div
+          ref={chatResizeRef}
+          className="resize-handle chat-resize"
+          onMouseDown={handleChatMouseDown}
+        />
+      )}
+
+      {/* Chat Panel */}
+      {!isChatDetached && !isFloating && (
+        <div
+          className={`resizable-chat ${isChatMinimized ? "minimized" : ""}`}
+          style={{
+            width: isMobile ? "100%" : `${chatWidth}px`,
+          }}
+        >
+          <div className="chat-header">
+            <h3>{isChatMinimized ? "Chat" : "Chat Panel"}</h3>
+            <div className="chat-controls">
+              <button
+                className="chat-control-btn minimize-btn"
+                onClick={toggleChatMinimize}
+                title={isChatMinimized ? "Expand chat" : "Minimize chat"}
+              >
+                {isChatMinimized ? "▲" : "▼"}
+              </button>
+              {!isMobile && (
+                <>
+                  <button
+                    className="chat-control-btn float-btn"
+                    onClick={() => setIsFloating(true)}
+                    title="Float chat window"
+                  >
+                    ⛶
+                  </button>
+                  <button
+                    className="chat-control-btn detach-btn"
+                    onClick={toggleChatDetach}
+                    title="Detach chat window"
+                  >
+                    ⧉
+                  </button>
+                </>
+              )}
             </div>
-            {!isChatMinimized && (
-              <div className="chat-content">
-                {chatPanel}
-              </div>
-            )}
           </div>
-        </>
+
+          {!isChatMinimized && (
+            <div className="chat-panel-content">{chatPanel}</div>
+          )}
+        </div>
       )}
 
       {/* Floating chat panel */}
@@ -447,23 +500,23 @@ const ResizableLayout = ({
           style={{
             left: `${floatingChatPosition.x}px`,
             top: `${floatingChatPosition.y}px`,
-            width: `${chatWidth}px`
+            width: `${chatWidth}px`,
           }}
         >
-          <div 
+          <div
             className="floating-chat-header"
             onMouseDown={handleChatDragStart}
           >
             <span>💬 Chat (Floating)</span>
             <div className="floating-chat-controls">
-              <button 
+              <button
                 className="chat-control-btn attach"
                 onClick={attachChat}
                 title="Attach Chat Back"
               >
                 📎
               </button>
-              <button 
+              <button
                 className="chat-control-btn new-tab"
                 onClick={openChatInNewTab}
                 title="Open in New Tab"
@@ -472,13 +525,11 @@ const ResizableLayout = ({
               </button>
             </div>
           </div>
-          <div className="floating-chat-content">
-            {chat}
-          </div>
+          <div className="floating-chat-content">{chat}</div>
         </div>
       )}
     </div>
-  );
-};
+  )
+}
 
-export default ResizableLayout;
+export default ResizableLayout
